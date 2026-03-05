@@ -1,7 +1,8 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
+import * as THREE from "three";
 import { CASTLE_PIECES, GRID_UNIT } from "./castleRules";
 import { useGLTF } from "@react-three/drei";
-import { SkeletonUtils } from "three-stdlib";
+import { SkeletonUtils, STLExporter } from "three-stdlib";
 import { generateRandomCastle } from "./generator";
 import type { PlacedPiece, GenerationConfig } from "./generator";
 import { DEFAULT_CONFIG } from "./generator";
@@ -16,6 +17,7 @@ Object.values(CASTLE_PIECES).forEach((piece) => {
 
 export default function CastleGenerator() {
     const [pieces, setPieces] = useState<PlacedPiece[]>([]);
+    const groupRef = useRef<THREE.Group>(null);
 
     // Load the actual models mapped to their rules
     const gltfModels = useMemo(() => {
@@ -57,16 +59,36 @@ export default function CastleGenerator() {
             const preset = (e as CustomEvent).detail as CastlePreset;
             if (preset) loadPreset(preset);
         };
+        const handleExportSTL = () => {
+            if (!groupRef.current) return;
+            console.log("Exporting STL...");
+            const exporter = new STLExporter();
+            const result = exporter.parse(groupRef.current, { binary: true });
+
+            const blob = new Blob([result.buffer as ArrayBuffer], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.href = url;
+            link.download = 'castle.stl';
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        };
+
         window.addEventListener("generate-castle", handleGenerate);
         window.addEventListener("load-preset", handlePreset);
+        window.addEventListener("export-stl", handleExportSTL);
         return () => {
             window.removeEventListener("generate-castle", handleGenerate);
             window.removeEventListener("load-preset", handlePreset);
+            window.removeEventListener("export-stl", handleExportSTL);
         };
     }, []);
 
     return (
-        <group>
+        <group ref={groupRef}>
             {pieces.map((p) => {
                 const def = CASTLE_PIECES[p.pieceName];
                 if (!def) return null;

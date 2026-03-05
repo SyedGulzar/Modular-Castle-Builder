@@ -117,6 +117,11 @@ function App() {
         <h1 style={{ margin: 0, fontSize: "1.5rem" }}>Modular Castle Builder</h1>
         <div style={{ display: "flex", gap: "10px" }}>
           <button
+            onClick={() => window.dispatchEvent(new CustomEvent('export-stl'))}
+            style={{ padding: "10px 20px", fontSize: "1.1rem", cursor: "pointer", backgroundColor: "#3f51b5", color: "white", border: "none", borderRadius: "4px", fontWeight: "bold", transition: "0.2s" }}>
+            📥 Download STL
+          </button>
+          <button
             onClick={() => setShowGrid(!showGrid)}
             style={{ padding: "10px 20px", fontSize: "1.1rem", cursor: "pointer", backgroundColor: showGrid ? "#4caf50" : "#777", color: "white", border: "none", borderRadius: "4px", fontWeight: "bold", transition: "0.2s" }}>
             {showGrid ? "Hide Grid" : "Show Grid"}
