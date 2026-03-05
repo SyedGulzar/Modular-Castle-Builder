@@ -158,6 +158,10 @@ export function generateRandomCastle(mode: "open" | "closed", seed: number = Dat
             depth = Math.min(40, depth);
         }
 
+        // Center offset: shift all pieces so the castle is centered at world origin
+        const offsetX = (width * GRID_UNIT) / 2;
+        const offsetZ = (depth * GRID_UNIT) / 2;
+
         // Helper to add pieces
         const addPiece = (pieceName: string, cx: number, cz: number, rot: number = 0) => {
             const def = CASTLE_PIECES[pieceName];
@@ -166,7 +170,7 @@ export function generateRandomCastle(mode: "open" | "closed", seed: number = Dat
             pieces.push({
                 id: `p_${idCounter++}`,
                 pieceName,
-                position: [cx * GRID_UNIT, y, cz * GRID_UNIT],
+                position: [cx * GRID_UNIT - offsetX, y, cz * GRID_UNIT - offsetZ],
                 rotation: rot
             });
             return y;
@@ -195,9 +199,15 @@ export function generateRandomCastle(mode: "open" | "closed", seed: number = Dat
             } else {
                 if (random() > 0.5) {
                     addPiece(`Tower_${type}_Small`, cx, cz);
-                    addPiece(type === "Square" ? "Roof_Square_Pyramid" : "Roof_Round_Cone", cx, cz);
+                    // Variation: ~60% chance of roof on small towers
+                    if (random() > 0.4) {
+                        addPiece(type === "Square" ? "Roof_Square_Pyramid" : "Roof_Round_Cone", cx, cz);
+                    }
                 } else {
-                    addPiece(type === "Square" ? "Roof_Square_Pyramid" : "Roof_Round_Cone", cx, cz);
+                    // Sometimes just a roof cap, sometimes bare crenellations
+                    if (random() > 0.3) {
+                        addPiece(type === "Square" ? "Roof_Square_Pyramid" : "Roof_Round_Cone", cx, cz);
+                    }
                 }
             }
         };

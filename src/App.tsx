@@ -1,47 +1,115 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import Scene from "./Scene";
 import "./App.css";
 import type { GenerationConfig } from "./generator";
 import { DEFAULT_CONFIG } from "./generator";
+import { DEFAULT_PALETTE, buildMaterials } from "./materials";
+import type { MaterialSlot } from "./materials";
+import { CASTLE_PRESETS } from "./presets";
+import type { CastlePreset } from "./presets";
+
+type TabMode = "presets" | "procedural";
 
 function App() {
   const [pieces, setPieces] = useState<any[]>([]);
   const [showGrid, setShowGrid] = useState(true);
+  const [activeTab, setActiveTab] = useState<TabMode>("presets");
+  const [selectedPreset, setSelectedPreset] = useState<string>(CASTLE_PRESETS[0]?.id || "");
   const [config, setConfig] = useState<GenerationConfig>({
     ...DEFAULT_CONFIG,
     mode: 'objectCount',
     targetPieceCount: 30,
   });
 
+  // Editable piece counts — populated from generation, user can tweak
+  const [editedCounts, setEditedCounts] = useState<Record<string, number>>({});
+
+  // Editable material palette
+  const [palette, setPalette] = useState<Record<string, MaterialSlot>>({ ...DEFAULT_PALETTE });
+  const [, setMatVersion] = useState(0);
+
+  const updateMaterialColor = useCallback((key: string, color: string) => {
+    setPalette(prev => {
+      const updated = { ...prev, [key]: { ...prev[key], color } };
+      buildMaterials(updated);
+      setMatVersion(v => v + 1);
+      return updated;
+    });
+  }, []);
+
   useEffect(() => {
-    const handleCastleGenerated = (e: any) => setPieces(e.detail);
+    const handleCastleGenerated = (e: any) => {
+      const newPieces = e.detail;
+      setPieces(newPieces);
+      const counts: Record<string, number> = {};
+      newPieces.forEach((p: any) => {
+        counts[p.pieceName] = (counts[p.pieceName] || 0) + 1;
+      });
+      setEditedCounts(counts);
+    };
     window.addEventListener("castle-generated", handleCastleGenerated);
     return () => window.removeEventListener("castle-generated", handleCastleGenerated);
   }, []);
 
-  const pieceStats = useMemo(() => {
-    const counts: Record<string, number> = {};
-    pieces.forEach(p => {
-      counts[p.pieceName] = (counts[p.pieceName] || 0) + 1;
+  const sortedCounts = useMemo(() => {
+    return Object.entries(editedCounts).sort((a, b) => b[1] - a[1]);
+  }, [editedCounts]);
+
+  const editedTotal = useMemo(() => {
+    return Object.values(editedCounts).reduce((sum, n) => sum + n, 0);
+  }, [editedCounts]);
+
+  const updatePieceCount = useCallback((name: string, newCount: number) => {
+    const clamped = Math.max(0, Math.floor(newCount));
+    setEditedCounts(prev => {
+      const updated = { ...prev, [name]: clamped };
+      if (clamped === 0) delete updated[name];
+      return updated;
     });
-    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  }, [pieces]);
+  }, []);
 
-  const handleGenerate = () => {
-    window.dispatchEvent(new CustomEvent('generate-castle', { detail: { ...config, mode: 'objectCount' } }));
+  useEffect(() => {
+    if (editedTotal > 0 && editedTotal !== config.targetPieceCount) {
+      setConfig(prev => ({ ...prev, targetPieceCount: editedTotal }));
+    }
+  }, [editedTotal]);
+
+  const handleSelectPreset = (preset: CastlePreset) => {
+    setSelectedPreset(preset.id);
+    window.dispatchEvent(new CustomEvent('load-preset', { detail: preset }));
   };
 
-  const updateConfig = (key: keyof GenerationConfig, value: number) => {
-    setConfig(prev => ({ ...prev, [key]: value }));
+
+
+  // Category labels
+  const categoryLabels: Record<string, string> = {
+    small: "🏠 Small Castles",
+    medium: "🏰 Medium Castles",
+    large: "⚔️ Large Castles",
+    grand: "👑 Grand Castles",
   };
+
+  // Group presets by category
+  const presetsByCategory = useMemo(() => {
+    const groups: Record<string, CastlePreset[]> = {};
+    CASTLE_PRESETS.forEach(p => {
+      if (!groups[p.category]) groups[p.category] = [];
+      groups[p.category].push(p);
+    });
+    return groups;
+  }, []);
 
   // Styles
-  const labelStyle = { fontSize: "0.85rem", color: "#aaa", marginBottom: "4px", display: "block" as const };
-  const inputStyle = {
-    width: "100%", padding: "8px 10px", fontSize: "1rem", backgroundColor: "#333",
-    color: "#fff", border: "1px solid #555", borderRadius: "4px", boxSizing: "border-box" as const
-  };
   const sectionStyle = { padding: "15px 20px", borderBottom: "1px solid #444" };
+
+  const tabStyle = (active: boolean, locked?: boolean) => ({
+    flex: 1, padding: "12px 8px", border: "none", cursor: locked ? "not-allowed" : "pointer",
+    fontSize: "0.9rem", fontWeight: "bold" as const,
+    backgroundColor: active ? "#4caf50" : "#333",
+    color: active ? "white" : locked ? "#666" : "#bbb",
+    transition: "0.2s", borderRadius: "0",
+    opacity: locked ? 0.5 : 1,
+  });
 
   return (
     <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column" }}>
@@ -53,32 +121,78 @@ function App() {
             style={{ padding: "10px 20px", fontSize: "1.1rem", cursor: "pointer", backgroundColor: showGrid ? "#4caf50" : "#777", color: "white", border: "none", borderRadius: "4px", fontWeight: "bold", transition: "0.2s" }}>
             {showGrid ? "Hide Grid" : "Show Grid"}
           </button>
-          <button
-            onClick={handleGenerate}
-            style={{ padding: "10px 20px", fontSize: "1.1rem", cursor: "pointer", backgroundColor: "#ff5722", color: "white", border: "none", borderRadius: "4px", fontWeight: "bold" }}>
-            Generate New Castle
-          </button>
         </div>
       </header>
       <main style={{ flex: 1, display: "flex", overflow: "hidden" }}>
 
-        {/* Left Data Panel */}
-        <div style={{ width: "280px", minWidth: "280px", backgroundColor: "#282c34", color: "#ececec", borderRight: "1px solid #111", display: "flex", flexDirection: "column" }}>
+        {/* Left Data Panel — Editable Breakdown */}
+        <div style={{ width: "300px", minWidth: "300px", backgroundColor: "#282c34", color: "#ececec", borderRight: "1px solid #111", display: "flex", flexDirection: "column" }}>
           <div style={{ padding: "20px", borderBottom: "1px solid #444" }}>
             <h2 style={{ margin: 0, color: "#ff5722", fontSize: "1.4rem" }}>Castle Data</h2>
-            <p style={{ margin: "10px 0 0 0", fontSize: "1.1rem" }}>Total Objects: <strong>{pieces.length}</strong></p>
+            <p style={{ margin: "10px 0 0 0", fontSize: "1.1rem" }}>
+              Total Objects: <strong style={{ color: "#ff5722" }}>{editedTotal || pieces.length}</strong>
+            </p>
           </div>
           <div style={{ flex: 1, overflowY: "auto", padding: "15px 20px" }}>
-            <h3 style={{ margin: "0 0 10px 0", fontSize: "0.95rem", color: "#aaa" }}>Object Breakdown</h3>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "6px" }}>
-              {pieceStats.map(([name, count]) => (
-                <li key={name} style={{ display: "flex", justifyContent: "space-between", backgroundColor: "#333", padding: "8px 12px", borderRadius: "4px" }}>
-                  <span style={{ fontSize: "0.85rem", wordBreak: "break-all", paddingRight: "8px" }}>{name}</span>
-                  <span style={{ fontWeight: "bold", color: "#ff5722", whiteSpace: "nowrap" }}>x{count}</span>
-                </li>
+            <h3 style={{ margin: "0 0 10px 0", fontSize: "0.95rem", color: "#aaa" }}>
+              Object Breakdown
+              {activeTab === "procedural" && (
+                <span style={{ fontSize: "0.75rem", color: "#666", fontWeight: "normal", marginLeft: "8px" }}>(editable)</span>
+              )}
+            </h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+              {sortedCounts.map(([name, count]) => (
+                <div key={name} style={{
+                  display: "flex", alignItems: "center", gap: "8px",
+                  backgroundColor: "#333", padding: "6px 10px", borderRadius: "4px"
+                }}>
+                  <span style={{ flex: 1, fontSize: "0.8rem", wordBreak: "break-all" }}>{name}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                    {activeTab === "procedural" ? (
+                      <>
+                        <button
+                          onClick={() => updatePieceCount(name, count - 1)}
+                          style={{
+                            width: "24px", height: "24px", border: "none", borderRadius: "3px",
+                            backgroundColor: "#555", color: "white", cursor: "pointer", fontSize: "0.9rem",
+                            display: "flex", alignItems: "center", justifyContent: "center"
+                          }}>−</button>
+                        <input type="text" value={count}
+                          onChange={e => {
+                            const raw = e.target.value.replace(/[^0-9]/g, '');
+                            if (raw === '') return;
+                            updatePieceCount(name, Number(raw));
+                          }}
+                          style={{
+                            width: "42px", padding: "2px 4px", fontSize: "0.9rem", fontWeight: "bold",
+                            backgroundColor: "#222", color: "#ff5722", border: "1px solid #555",
+                            borderRadius: "3px", textAlign: "center" as const, boxSizing: "border-box" as const
+                          }} />
+                        <button
+                          onClick={() => updatePieceCount(name, count + 1)}
+                          style={{
+                            width: "24px", height: "24px", border: "none", borderRadius: "3px",
+                            backgroundColor: "#555", color: "white", cursor: "pointer", fontSize: "0.9rem",
+                            display: "flex", alignItems: "center", justifyContent: "center"
+                          }}>+</button>
+                      </>
+                    ) : (
+                      <span style={{
+                        width: "42px", padding: "2px 4px", fontSize: "0.9rem", fontWeight: "bold",
+                        color: "#ff5722", textAlign: "right"
+                      }}>
+                        {count}
+                      </span>
+                    )}
+                  </div>
+                </div>
               ))}
-              {pieceStats.length === 0 && <li style={{ color: "#777", fontStyle: "italic" }}>Generating castle...</li>}
-            </ul>
+              {sortedCounts.length === 0 && (
+                <div style={{ color: "#777", fontStyle: "italic", padding: "8px 0" }}>
+                  Select a preset to see breakdown...
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -87,104 +201,101 @@ function App() {
           <Scene showGrid={showGrid} />
         </div>
 
-        {/* Right Control Panel */}
-        <div style={{ width: "280px", minWidth: "280px", backgroundColor: "#282c34", color: "#ececec", borderLeft: "1px solid #111", display: "flex", flexDirection: "column" }}>
-          <div style={{ padding: "20px", borderBottom: "1px solid #444" }}>
-            <h2 style={{ margin: 0, color: "#4caf50", fontSize: "1.4rem" }}>Control Panel</h2>
-          </div>
+        {/* Right Control Panel with Tabs */}
+        <div style={{ width: "320px", minWidth: "320px", backgroundColor: "#282c34", color: "#ececec", borderLeft: "1px solid #111", display: "flex", flexDirection: "column" }}>
 
-          <div style={{ flex: 1, overflowY: "auto" }}>
-            {/* Target Piece Count */}
-            <div style={sectionStyle}>
-              <h3 style={{ margin: "0 0 12px 0", fontSize: "0.95rem", color: "#ccc" }}>Target Pieces</h3>
-              <div>
-                <label style={labelStyle}>Total Objects ({config.targetPieceCount})</label>
-                <input type="range" min={15} max={120} step={1} value={config.targetPieceCount}
-                  onChange={e => updateConfig("targetPieceCount", Number(e.target.value))}
-                  style={{ width: "100%", accentColor: "#4caf50", marginBottom: "8px" }} />
-                <input type="number" min={15} max={200} value={config.targetPieceCount}
-                  onChange={e => updateConfig("targetPieceCount", Math.max(15, Number(e.target.value)))}
-                  style={inputStyle} />
-              </div>
-            </div>
-
-            {/* Gate Towers Toggle */}
-            <div style={sectionStyle}>
-              <h3 style={{ margin: "0 0 12px 0", fontSize: "0.95rem", color: "#ccc" }}>Gate Towers</h3>
-              <button
-                onClick={() => setConfig(prev => ({ ...prev, gateTowers: !prev.gateTowers }))}
-                style={{
-                  width: "100%", padding: "10px", border: "none", borderRadius: "4px",
-                  cursor: "pointer", fontSize: "0.9rem", fontWeight: "bold",
-                  backgroundColor: config.gateTowers ? "#4caf50" : "#555", color: "white",
-                  transition: "0.2s"
-                }}>
-                {config.gateTowers ? "✓ Gate Towers ON" : "Gate Towers OFF"}
-              </button>
-              <p style={{ margin: "8px 0 0", fontSize: "0.75rem", color: "#888" }}>
-                Adds flanking towers beside each gatehouse
-              </p>
-            </div>
-
-            {/* Mid-Wall Towers Toggle */}
-            <div style={sectionStyle}>
-              <h3 style={{ margin: "0 0 12px 0", fontSize: "0.95rem", color: "#ccc" }}>Mid-Wall Towers</h3>
-              <button
-                onClick={() => setConfig(prev => ({ ...prev, midWallTowers: !prev.midWallTowers }))}
-                style={{
-                  width: "100%", padding: "10px", border: "none", borderRadius: "4px",
-                  cursor: "pointer", fontSize: "0.9rem", fontWeight: "bold",
-                  backgroundColor: config.midWallTowers ? "#4caf50" : "#555", color: "white",
-                  transition: "0.2s"
-                }}>
-                {config.midWallTowers ? "✓ Mid-Wall Towers ON" : "Mid-Wall Towers OFF"}
-              </button>
-              <p style={{ margin: "8px 0 0", fontSize: "0.75rem", color: "#888" }}>
-                Towers along long walls with min 1-wall spacing
-              </p>
-            </div>
-            <div style={sectionStyle}>
-              <h3 style={{ margin: "0 0 12px 0", fontSize: "0.95rem", color: "#ccc" }}>Corner Towers</h3>
-              <div style={{ marginBottom: "12px" }}>
-                <label style={labelStyle}>Min Base Blocks</label>
-                <input type="number" min={1} max={5} value={config.towerMinBlocks}
-                  onChange={e => {
-                    const val = Number(e.target.value);
-                    updateConfig("towerMinBlocks", val);
-                    if (val > config.towerMaxBlocks) updateConfig("towerMaxBlocks", val);
-                  }}
-                  style={inputStyle} />
-              </div>
-              <div>
-                <label style={labelStyle}>Max Base Blocks</label>
-                <input type="number" min={1} max={5} value={config.towerMaxBlocks}
-                  onChange={e => {
-                    const val = Number(e.target.value);
-                    updateConfig("towerMaxBlocks", val);
-                    if (val < config.towerMinBlocks) updateConfig("towerMinBlocks", val);
-                  }}
-                  style={inputStyle} />
-              </div>
-            </div>
-
-            {/* Staircases */}
-            <div style={sectionStyle}>
-              <h3 style={{ margin: "0 0 12px 0", fontSize: "0.95rem", color: "#ccc" }}>Staircases</h3>
-              <div>
-                <label style={labelStyle}>Max Staircases (1 per wall)</label>
-                <input type="number" min={0} max={3} value={config.maxStaircases}
-                  onChange={e => updateConfig("maxStaircases", Number(e.target.value))}
-                  style={inputStyle} />
-              </div>
-            </div>
-          </div>
-
-          {/* Generate Button at bottom of control panel */}
-          <div style={{ padding: "15px 20px", borderTop: "1px solid #444" }}>
-            <button onClick={handleGenerate}
-              style={{ width: "100%", padding: "12px", fontSize: "1rem", cursor: "pointer", backgroundColor: "#ff5722", color: "white", border: "none", borderRadius: "4px", fontWeight: "bold" }}>
-              Generate Castle
+          {/* Tab Headers */}
+          <div style={{ display: "flex", borderBottom: "2px solid #444" }}>
+            <button style={tabStyle(activeTab === "presets")} onClick={() => setActiveTab("presets")}>
+              🏰 Presets
             </button>
+            <button style={tabStyle(activeTab === "procedural", true)} onClick={() => { }}>
+              🔧 Procedural
+            </button>
+          </div>
+
+          {/* Tab Content */}
+          <div style={{ flex: 1, overflowY: "auto" }}>
+
+            {activeTab === "presets" && (
+              <div>
+                {/* Preset Gallery */}
+                {(["small", "medium", "large", "grand"] as const).map(cat => (
+                  presetsByCategory[cat] && (
+                    <div key={cat}>
+                      <div style={{
+                        padding: "10px 16px", backgroundColor: "#1e2228",
+                        fontSize: "0.85rem", fontWeight: "bold", color: "#888",
+                        borderBottom: "1px solid #333", position: "sticky" as const, top: 0, zIndex: 1
+                      }}>
+                        {categoryLabels[cat]}
+                      </div>
+                      {presetsByCategory[cat].map(preset => (
+                        <button
+                          key={preset.id}
+                          onClick={() => handleSelectPreset(preset)}
+                          style={{
+                            width: "100%", padding: "12px 16px", border: "none",
+                            borderBottom: "1px solid #333", cursor: "pointer",
+                            backgroundColor: selectedPreset === preset.id ? "#3a4a3a" : "transparent",
+                            borderLeft: selectedPreset === preset.id ? "3px solid #4caf50" : "3px solid transparent",
+                            textAlign: "left" as const, transition: "0.15s",
+                            display: "flex", flexDirection: "column" as const, gap: "4px",
+                          }}
+                        >
+                          <span style={{
+                            fontSize: "0.95rem", fontWeight: "bold",
+                            color: selectedPreset === preset.id ? "#4caf50" : "#ddd"
+                          }}>
+                            {preset.name}
+                          </span>
+                          <span style={{ fontSize: "0.75rem", color: "#888" }}>
+                            {preset.description}
+                          </span>
+                          <span style={{ fontSize: "0.7rem", color: "#666" }}>
+                            {preset.specs.length} pieces · {preset.width * 20}×{preset.depth * 20}mm
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )
+                ))}
+
+                {/* Materials */}
+                <div style={sectionStyle}>
+                  <h3 style={{ margin: "0 0 12px 0", fontSize: "0.95rem", color: "#ccc" }}>Materials</h3>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                    {Object.entries(palette).map(([key, slot]) => (
+                      <div key={key} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        <input
+                          type="color" value={slot.color}
+                          onChange={e => updateMaterialColor(key, e.target.value)}
+                          style={{
+                            width: "36px", height: "28px", border: "1px solid #555",
+                            borderRadius: "4px", cursor: "pointer", backgroundColor: "transparent", padding: "0"
+                          }} />
+                        <span style={{ fontSize: "0.82rem", color: "#bbb", flex: 1 }}>{slot.label}</span>
+                        <span style={{ fontSize: "0.7rem", color: "#666", fontFamily: "monospace" }}>{slot.color}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "procedural" && (
+              <div style={{ padding: "40px 20px", textAlign: "center" }}>
+                <div style={{ fontSize: "3rem", marginBottom: "16px" }}>🔒</div>
+                <h3 style={{ color: "#ccc", margin: "0 0 8px 0" }}>Procedural Generation</h3>
+                <p style={{ color: "#888", fontSize: "0.85rem", lineHeight: "1.5" }}>
+                  Advanced procedural castle generation is <strong style={{ color: "#ff5722" }}>coming soon</strong>.
+                </p>
+                <p style={{ color: "#666", fontSize: "0.75rem", marginTop: "16px" }}>
+                  This feature will allow you to generate infinite unique castles with customizable parameters.
+                </p>
+              </div>
+            )}
+
           </div>
         </div>
 

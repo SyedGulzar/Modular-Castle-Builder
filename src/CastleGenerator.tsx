@@ -5,6 +5,9 @@ import { SkeletonUtils } from "three-stdlib";
 import { generateRandomCastle } from "./generator";
 import type { PlacedPiece, GenerationConfig } from "./generator";
 import { DEFAULT_CONFIG } from "./generator";
+import { getMaterialKey, getMaterials } from "./materials";
+import { CASTLE_PRESETS, loadPresetPieces } from "./presets";
+import type { CastlePreset } from "./presets";
 
 // Pre-load all assets so they are ready
 Object.values(CASTLE_PIECES).forEach((piece) => {
@@ -24,26 +27,42 @@ export default function CastleGenerator() {
         return models;
     }, []);
 
+
     const generateCastle = (config: GenerationConfig = DEFAULT_CONFIG) => {
         console.log("Generating procedural castle...", config);
         const newPieces = generateRandomCastle("closed", Math.random(), config);
         setPieces(newPieces);
+        window.dispatchEvent(new CustomEvent("castle-generated", { detail: newPieces }));
+    };
 
-        // Broadcast the new pieces to the React UI wrapper (App.tsx)
+    const loadPreset = (preset: CastlePreset) => {
+        console.log("Loading preset:", preset.name);
+        const newPieces = loadPresetPieces(preset);
+        setPieces(newPieces);
         window.dispatchEvent(new CustomEvent("castle-generated", { detail: newPieces }));
     };
 
     useEffect(() => {
-        // Initial generation
-        generateCastle();
+        // Load first preset on start
+        if (CASTLE_PRESETS.length > 0) {
+            loadPreset(CASTLE_PRESETS[0]);
+        }
 
-        // Listen for UI button clicks
+        // Listen for UI events
         const handleGenerate = (e: any) => {
             const config = (e as CustomEvent).detail || DEFAULT_CONFIG;
             generateCastle(config);
         };
+        const handlePreset = (e: any) => {
+            const preset = (e as CustomEvent).detail as CastlePreset;
+            if (preset) loadPreset(preset);
+        };
         window.addEventListener("generate-castle", handleGenerate);
-        return () => window.removeEventListener("generate-castle", handleGenerate);
+        window.addEventListener("load-preset", handlePreset);
+        return () => {
+            window.removeEventListener("generate-castle", handleGenerate);
+            window.removeEventListener("load-preset", handlePreset);
+        };
     }, []);
 
     return (
@@ -66,6 +85,9 @@ export default function CastleGenerator() {
                     if (child.isMesh) {
                         child.castShadow = true;
                         child.receiveShadow = true;
+                        const matKey = getMaterialKey(p.pieceName, child.name);
+                        const mats = getMaterials();
+                        if (mats[matKey]) child.material = mats[matKey];
                     }
                 });
 
