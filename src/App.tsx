@@ -12,7 +12,7 @@ type TabMode = "presets" | "procedural";
 
 function App() {
   const [pieces, setPieces] = useState<any[]>([]);
-  const [showGrid, setShowGrid] = useState(true);
+  const [showGrid] = useState(true);
   const [activeTab, setActiveTab] = useState<TabMode>("presets");
   const [selectedPreset, setSelectedPreset] = useState<string>(CASTLE_PRESETS[0]?.id || "");
   const [config, setConfig] = useState<GenerationConfig>({
@@ -105,7 +105,7 @@ function App() {
   const tabStyle = (active: boolean, locked?: boolean) => ({
     flex: 1, padding: "12px 8px", border: "none", cursor: locked ? "not-allowed" : "pointer",
     fontSize: "0.9rem", fontWeight: "bold" as const,
-    backgroundColor: active ? "#4caf50" : "#333",
+    backgroundColor: active ? "#2F5597" : "#1e1e1e",
     color: active ? "white" : locked ? "#666" : "#bbb",
     transition: "0.2s", borderRadius: "0",
     opacity: locked ? 0.5 : 1,
@@ -113,29 +113,43 @@ function App() {
 
   return (
     <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column" }}>
-      <header style={{ padding: "16px", backgroundColor: "#333", color: "white", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "4px solid #222" }}>
-        <h1 style={{ margin: 0, fontSize: "1.5rem" }}>Modular Castle Builder</h1>
+      <header style={{ padding: "16px", backgroundColor: "#262626", color: "white", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #111" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <img src="/logo.png" alt="Logo" style={{ width: "32px", height: "32px", borderRadius: "6px" }} />
+          <h1 style={{ margin: 0, fontSize: "1.5rem", display: "flex", alignItems: "center", gap: "8px" }}>
+            Modular Castle Builder
+            <span style={{ fontSize: "0.6rem", padding: "2px 6px", backgroundColor: "#00B0F0", color: "white", borderRadius: "4px", fontWeight: "bold", verticalAlign: "middle" }}>BETA</span>
+          </h1>
+        </div>
         <div style={{ display: "flex", gap: "10px" }}>
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent('export-stl'))}
-            style={{ padding: "10px 20px", fontSize: "1.1rem", cursor: "pointer", backgroundColor: "#3f51b5", color: "white", border: "none", borderRadius: "4px", fontWeight: "bold", transition: "0.2s" }}>
-            📥 Download STL
-          </button>
-          <button
-            onClick={() => setShowGrid(!showGrid)}
-            style={{ padding: "10px 20px", fontSize: "1.1rem", cursor: "pointer", backgroundColor: showGrid ? "#4caf50" : "#777", color: "white", border: "none", borderRadius: "4px", fontWeight: "bold", transition: "0.2s" }}>
-            {showGrid ? "Hide Grid" : "Show Grid"}
-          </button>
         </div>
       </header>
       <main style={{ flex: 1, display: "flex", overflow: "hidden" }}>
 
         {/* Left Data Panel — Editable Breakdown */}
-        <div style={{ width: "300px", minWidth: "300px", backgroundColor: "#282c34", color: "#ececec", borderRight: "1px solid #111", display: "flex", flexDirection: "column" }}>
+        <div style={{ width: "300px", minWidth: "300px", backgroundColor: "#262626", color: "#ececec", borderRight: "1px solid #111", display: "flex", flexDirection: "column" }}>
           <div style={{ padding: "20px", borderBottom: "1px solid #444" }}>
-            <h2 style={{ margin: 0, color: "#ff5722", fontSize: "1.4rem" }}>Castle Data</h2>
+            <h2 style={{ margin: 0, color: "#00B0F0", fontSize: "1.4rem" }}>Castle Data</h2>
             <p style={{ margin: "10px 0 0 0", fontSize: "1.1rem" }}>
-              Total Objects: <strong style={{ color: "#ff5722" }}>{editedTotal || pieces.length}</strong>
+              Total Objects: <strong style={{ color: "#00B0F0" }}>{editedTotal || pieces.length}</strong>
+            </p>
+            <button
+              onClick={() => {
+                const preset = CASTLE_PRESETS.find(p => p.id === selectedPreset);
+                const name = preset ? preset.name.replace(/\s+/g, '_') : "castle";
+                window.dispatchEvent(new CustomEvent("export-stl", { detail: name }));
+              }}
+              style={{
+                marginTop: "15px", width: "100%", padding: "10px",
+                backgroundColor: "#00B0F0", color: "white", border: "none",
+                borderRadius: "4px", fontWeight: "bold", cursor: "pointer",
+                transition: "0.2s"
+              }}
+            >
+              📥 Download STL
+            </button>
+            <p style={{ margin: "10px 0 0 0", fontSize: "0.75rem", color: "#888", fontStyle: "italic", lineHeight: "1.4" }}>
+              *Note: When splitting the `.stl` file in your slicer, each Gatehouse will separate into 2 distinct objects (the stone gate and the wooden portcullis).
             </p>
           </div>
           <div style={{ flex: 1, overflowY: "auto", padding: "15px 20px" }}>
@@ -170,7 +184,7 @@ function App() {
                           }}
                           style={{
                             width: "42px", padding: "2px 4px", fontSize: "0.9rem", fontWeight: "bold",
-                            backgroundColor: "#222", color: "#ff5722", border: "1px solid #555",
+                            backgroundColor: "#222", color: "#00B0F0", border: "1px solid #555",
                             borderRadius: "3px", textAlign: "center" as const, boxSizing: "border-box" as const
                           }} />
                         <button
@@ -184,7 +198,7 @@ function App() {
                     ) : (
                       <span style={{
                         width: "42px", padding: "2px 4px", fontSize: "0.9rem", fontWeight: "bold",
-                        color: "#ff5722", textAlign: "right"
+                        color: "#00B0F0", textAlign: "right"
                       }}>
                         {count}
                       </span>
@@ -199,6 +213,9 @@ function App() {
               )}
             </div>
           </div>
+          <div style={{ padding: "12px", borderTop: "1px solid #444", textAlign: "center" }}>
+            <span style={{ fontSize: "0.85rem", color: "#aaa", fontWeight: "bold" }}>By TheGulzar3D</span>
+          </div>
         </div>
 
         {/* 3D Viewport */}
@@ -207,7 +224,7 @@ function App() {
         </div>
 
         {/* Right Control Panel with Tabs */}
-        <div style={{ width: "320px", minWidth: "320px", backgroundColor: "#282c34", color: "#ececec", borderLeft: "1px solid #111", display: "flex", flexDirection: "column" }}>
+        <div style={{ width: "320px", minWidth: "320px", backgroundColor: "#262626", color: "#ececec", borderLeft: "1px solid #111", display: "flex", flexDirection: "column" }}>
 
           {/* Tab Headers */}
           <div style={{ display: "flex", borderBottom: "2px solid #444" }}>
@@ -242,15 +259,15 @@ function App() {
                           style={{
                             width: "100%", padding: "12px 16px", border: "none",
                             borderBottom: "1px solid #333", cursor: "pointer",
-                            backgroundColor: selectedPreset === preset.id ? "#3a4a3a" : "transparent",
-                            borderLeft: selectedPreset === preset.id ? "3px solid #4caf50" : "3px solid transparent",
+                            backgroundColor: selectedPreset === preset.id ? "#1a2c42" : "transparent",
+                            borderLeft: selectedPreset === preset.id ? "3px solid #2F5597" : "3px solid transparent",
                             textAlign: "left" as const, transition: "0.15s",
                             display: "flex", flexDirection: "column" as const, gap: "4px",
                           }}
                         >
                           <span style={{
                             fontSize: "0.95rem", fontWeight: "bold",
-                            color: selectedPreset === preset.id ? "#4caf50" : "#ddd"
+                            color: selectedPreset === preset.id ? "#00B0F0" : "#ddd"
                           }}>
                             {preset.name}
                           </span>
@@ -293,7 +310,7 @@ function App() {
                 <div style={{ fontSize: "3rem", marginBottom: "16px" }}>🔒</div>
                 <h3 style={{ color: "#ccc", margin: "0 0 8px 0" }}>Procedural Generation</h3>
                 <p style={{ color: "#888", fontSize: "0.85rem", lineHeight: "1.5" }}>
-                  Advanced procedural castle generation is <strong style={{ color: "#ff5722" }}>coming soon</strong>.
+                  Advanced procedural castle generation is <strong style={{ color: "#00B0F0" }}>coming soon</strong>.
                 </p>
                 <p style={{ color: "#666", fontSize: "0.75rem", marginTop: "16px" }}>
                   This feature will allow you to generate infinite unique castles with customizable parameters.

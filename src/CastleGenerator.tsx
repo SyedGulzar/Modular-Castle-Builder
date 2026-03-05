@@ -1,5 +1,4 @@
 import { useEffect, useState, useMemo, useRef } from "react";
-import * as THREE from "three";
 import { CASTLE_PIECES, GRID_UNIT } from "./castleRules";
 import { useGLTF } from "@react-three/drei";
 import { SkeletonUtils, STLExporter } from "three-stdlib";
@@ -17,7 +16,7 @@ Object.values(CASTLE_PIECES).forEach((piece) => {
 
 export default function CastleGenerator() {
     const [pieces, setPieces] = useState<PlacedPiece[]>([]);
-    const groupRef = useRef<THREE.Group>(null);
+    const groupRef = useRef<any>(null);
 
     // Load the actual models mapped to their rules
     const gltfModels = useMemo(() => {
@@ -59,22 +58,51 @@ export default function CastleGenerator() {
             const preset = (e as CustomEvent).detail as CastlePreset;
             if (preset) loadPreset(preset);
         };
-        const handleExportSTL = () => {
-            if (!groupRef.current) return;
-            console.log("Exporting STL...");
-            const exporter = new STLExporter();
-            const result = exporter.parse(groupRef.current, { binary: true });
+        const handleExportSTL = async (e: any) => {
+            const presetName = (e as CustomEvent).detail || "castle";
+            if (groupRef.current) {
+                console.log(`Generating STL export for ${presetName}.stl...`);
+                const exporter = new STLExporter();
+                const stlString = exporter.parse(groupRef.current);
 
-            const blob = new Blob([result.buffer as ArrayBuffer], { type: 'application/octet-stream' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.style.display = 'none';
-            document.body.appendChild(link);
-            link.href = url;
-            link.download = 'castle.stl';
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
+                // Use modern File System Access API if available to bypass download managers
+                if ('showSaveFilePicker' in window) {
+                    try {
+                        const fileHandle = await (window as any).showSaveFilePicker({
+                            suggestedName: `${presetName}.stl`,
+                            types: [{
+                                description: 'STL 3D Model',
+                                accept: { 'model/stl': ['.stl'] },
+                            }],
+                        });
+                        const writable = await fileHandle.createWritable();
+                        await writable.write(stlString);
+                        await writable.close();
+                        console.log("STL saved successfully!");
+                        return; // Exit early if successful
+                    } catch (err: any) {
+                        // User cancelled the prompt
+                        if (err.name === 'AbortError') return;
+                        console.error("SaveFilePicker failed, falling back...", err);
+                    }
+                }
+
+                // Fallback for older browsers or if showSaveFilePicker failed
+                const blob = new Blob([stlString], { type: "application/octet-stream" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.style.display = "none";
+                link.href = url;
+                link.setAttribute("download", `${presetName}.stl`);
+                document.body.appendChild(link);
+                link.click();
+
+                // Cleanup
+                setTimeout(() => {
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                }, 2000);
+            }
         };
 
         window.addEventListener("generate-castle", handleGenerate);
