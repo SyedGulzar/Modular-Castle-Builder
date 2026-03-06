@@ -133,21 +133,39 @@ function App() {
             <p style={{ margin: "10px 0 0 0", fontSize: "1.1rem" }}>
               Total Objects: <strong style={{ color: "#00B0F0" }}>{editedTotal || pieces.length}</strong>
             </p>
-            <button
-              onClick={() => {
-                const preset = CASTLE_PRESETS.find(p => p.id === selectedPreset);
-                const name = preset ? preset.name.replace(/\s+/g, '_') : "castle";
-                window.dispatchEvent(new CustomEvent("export-stl", { detail: name }));
-              }}
-              style={{
-                marginTop: "15px", width: "100%", padding: "10px",
-                backgroundColor: "#00B0F0", color: "white", border: "none",
-                borderRadius: "4px", fontWeight: "bold", cursor: "pointer",
-                transition: "0.2s"
-              }}
-            >
-              📥 Download STL
-            </button>
+            <div style={{ display: "flex", gap: "10px", marginTop: "15px" }}>
+              <button
+                onClick={() => {
+                  const preset = CASTLE_PRESETS.find(p => p.id === selectedPreset);
+                  const name = preset ? preset.name.replace(/\s+/g, '_') : "castle";
+                  window.dispatchEvent(new CustomEvent("export-stl", { detail: name }));
+                }}
+                style={{
+                  flex: 1, padding: "10px 5px",
+                  backgroundColor: "#00B0F0", color: "white", border: "none",
+                  borderRadius: "4px", fontWeight: "bold", cursor: "pointer",
+                  transition: "0.2s", fontSize: "0.85rem"
+                }}
+              >
+                📥 STL
+              </button>
+              <button
+                onClick={() => {
+                  const preset = CASTLE_PRESETS.find(p => p.id === selectedPreset);
+                  const name = preset ? preset.name.replace(/\s+/g, '_') : "castle";
+                  window.dispatchEvent(new CustomEvent("export-3mf", { detail: name }));
+                }}
+                style={{
+                  flex: 1, padding: "10px 5px",
+                  backgroundColor: "#2F5597", color: "white", border: "none",
+                  borderRadius: "4px", fontWeight: "bold", cursor: "pointer",
+                  transition: "0.2s", fontSize: "0.85rem"
+                }}
+                title="Exports 3MF with full color data for multi-material slicing!"
+              >
+                🎨 3MF
+              </button>
+            </div>
             <p style={{ margin: "10px 0 0 0", fontSize: "0.75rem", color: "#888", fontStyle: "italic", lineHeight: "1.4" }}>
               *Note: When splitting the `.stl` file in your slicer, each Gatehouse will separate into 2 distinct objects (the stone gate and the wooden portcullis).
             </p>

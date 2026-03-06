@@ -1,7 +1,9 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { CASTLE_PIECES, GRID_UNIT } from "./castleRules";
 import { useGLTF } from "@react-three/drei";
+import * as THREE from "three";
 import { SkeletonUtils, STLExporter } from "three-stdlib";
+import { exportTo3MF } from "three-3mf-exporter";
 import { generateRandomCastle } from "./generator";
 import type { PlacedPiece, GenerationConfig } from "./generator";
 import { DEFAULT_CONFIG } from "./generator";
@@ -105,13 +107,79 @@ export default function CastleGenerator() {
             }
         };
 
+        const handleExport3MF = async (e: any) => {
+            const presetName = (e as CustomEvent).detail || "castle";
+            if (groupRef.current) {
+                console.log(`Generating 3MF export for ${presetName}.3mf...`);
+                try {
+                    // three-3mf-exporter creates a single colored "object" out of nested groups, 
+                    // which prevents separate part coloring (like the Gatehouse Portcullis vs Stone).
+                    // To fix this, we create a flattened export group where every mesh is a direct child
+                    // and maintains its world position.
+                    const exportGroup = new THREE.Group();
+                    groupRef.current.updateMatrixWorld(true);
+
+                    groupRef.current.traverse((child: any) => {
+                        if (child.isMesh) {
+                            const clonedMesh = child.clone();
+                            // Apply the absolute world transform so it sits in the correct final spot
+                            child.updateWorldMatrix(true, false);
+                            clonedMesh.matrix.copy(child.matrixWorld);
+                            clonedMesh.matrix.decompose(clonedMesh.position, clonedMesh.quaternion, clonedMesh.scale);
+                            exportGroup.add(clonedMesh);
+                        }
+                    });
+
+                    const blob = await exportTo3MF(exportGroup);
+
+                    if ('showSaveFilePicker' in window) {
+                        try {
+                            const fileHandle = await (window as any).showSaveFilePicker({
+                                suggestedName: `${presetName}.3mf`,
+                                types: [{
+                                    description: '3D Manufacturing Format',
+                                    accept: { 'model/3mf': ['.3mf'] },
+                                }],
+                            });
+                            const writable = await fileHandle.createWritable();
+                            await writable.write(blob);
+                            await writable.close();
+                            console.log("3MF saved successfully!");
+                            return;
+                        } catch (err: any) {
+                            if (err.name === 'AbortError') return;
+                            console.error("SaveFilePicker failed, falling back...", err);
+                        }
+                    }
+
+                    // Fallback
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.style.display = "none";
+                    link.href = url;
+                    link.setAttribute("download", `${presetName}.3mf`);
+                    document.body.appendChild(link);
+                    link.click();
+
+                    setTimeout(() => {
+                        document.body.removeChild(link);
+                        URL.revokeObjectURL(url);
+                    }, 2000);
+                } catch (err) {
+                    console.error("Failed to generate 3MF:", err);
+                }
+            }
+        };
+
         window.addEventListener("generate-castle", handleGenerate);
         window.addEventListener("load-preset", handlePreset);
         window.addEventListener("export-stl", handleExportSTL);
+        window.addEventListener("export-3mf", handleExport3MF);
         return () => {
             window.removeEventListener("generate-castle", handleGenerate);
             window.removeEventListener("load-preset", handlePreset);
             window.removeEventListener("export-stl", handleExportSTL);
+            window.removeEventListener("export-3mf", handleExport3MF);
         };
     }, []);
 
