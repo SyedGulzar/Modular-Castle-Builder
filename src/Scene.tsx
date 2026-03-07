@@ -1,9 +1,18 @@
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Grid, Environment, ContactShadows } from "@react-three/drei";
 import { Suspense } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import CastleGenerator from "./CastleGenerator";
+import type { PlacedPiece } from "./generator";
 
-export default function Scene({ showGrid }: { showGrid: boolean }) {
+type SceneProps = {
+    showGrid: boolean;
+    pieces: PlacedPiece[];
+    setPieces: Dispatch<SetStateAction<PlacedPiece[]>>;
+    activeTab: string;
+};
+
+export default function Scene({ showGrid, pieces, setPieces, activeTab }: SceneProps) {
     return (
         <Canvas shadows camera={{ position: [200, 300, 350], fov: 45, near: 0.1, far: 2000 }}>
             <color attach="background" args={["#274e37"]} />
@@ -27,7 +36,7 @@ export default function Scene({ showGrid }: { showGrid: boolean }) {
             <directionalLight position={[-150, 100, -100]} intensity={0.5} color="#aaccff" />
 
             <Suspense fallback={null}>
-                <CastleGenerator />
+                <CastleGenerator pieces={pieces} setPieces={setPieces} activeTab={activeTab} />
             </Suspense>
 
             {/* Ground Contact Shadows for realism */}

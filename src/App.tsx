@@ -5,10 +5,11 @@ import type { GenerationConfig } from "./generator";
 import { DEFAULT_CONFIG } from "./generator";
 import { DEFAULT_PALETTE, buildMaterials } from "./materials";
 import type { MaterialSlot } from "./materials";
+import { CASTLE_PIECES } from "./castleRules";
 import { CASTLE_PRESETS } from "./presets";
 import type { CastlePreset } from "./presets";
 
-type TabMode = "presets" | "procedural";
+type TabMode = "presets" | "materials" | "manual" | "procedural";
 
 function App() {
   const [pieces, setPieces] = useState<any[]>([]);
@@ -38,18 +39,12 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const handleCastleGenerated = (e: any) => {
-      const newPieces = e.detail;
-      setPieces(newPieces);
-      const counts: Record<string, number> = {};
-      newPieces.forEach((p: any) => {
-        counts[p.pieceName] = (counts[p.pieceName] || 0) + 1;
-      });
-      setEditedCounts(counts);
-    };
-    window.addEventListener("castle-generated", handleCastleGenerated);
-    return () => window.removeEventListener("castle-generated", handleCastleGenerated);
-  }, []);
+    const counts: Record<string, number> = {};
+    pieces.forEach((p: any) => {
+      counts[p.pieceName] = (counts[p.pieceName] || 0) + 1;
+    });
+    setEditedCounts(counts);
+  }, [pieces]);
 
   const sortedCounts = useMemo(() => {
     return Object.entries(editedCounts).sort((a, b) => b[1] - a[1]);
@@ -72,14 +67,12 @@ function App() {
     if (editedTotal > 0 && editedTotal !== config.targetPieceCount) {
       setConfig(prev => ({ ...prev, targetPieceCount: editedTotal }));
     }
-  }, [editedTotal]);
+  }, [editedTotal, config.targetPieceCount]);
 
   const handleSelectPreset = (preset: CastlePreset) => {
     setSelectedPreset(preset.id);
     window.dispatchEvent(new CustomEvent('load-preset', { detail: preset }));
   };
-
-
 
   // Category labels
   const categoryLabels: Record<string, string> = {
@@ -103,12 +96,14 @@ function App() {
   const sectionStyle = { padding: "15px 20px", borderBottom: "1px solid #444" };
 
   const tabStyle = (active: boolean, locked?: boolean) => ({
-    flex: 1, padding: "12px 8px", border: "none", cursor: locked ? "not-allowed" : "pointer",
-    fontSize: "0.9rem", fontWeight: "bold" as const,
-    backgroundColor: active ? "#2F5597" : "#1e1e1e",
+    padding: "16px 0", border: "none", cursor: locked ? "not-allowed" : "pointer",
+    fontSize: "1.5rem", fontWeight: "bold" as const,
+    backgroundColor: active ? "#2F5597" : "transparent",
     color: active ? "white" : locked ? "#666" : "#bbb",
     transition: "0.2s", borderRadius: "0",
     opacity: locked ? 0.5 : 1,
+    width: "100%", display: "flex", justifyContent: "center", alignItems: "center",
+    borderLeft: active ? "3px solid #00B0F0" : "3px solid transparent"
   });
 
   return (
@@ -238,24 +233,30 @@ function App() {
 
         {/* 3D Viewport */}
         <div style={{ flex: 1, position: "relative" }}>
-          <Scene showGrid={showGrid} />
+          <Scene showGrid={showGrid} pieces={pieces} setPieces={setPieces} activeTab={activeTab} />
         </div>
 
-        {/* Right Control Panel with Tabs */}
-        <div style={{ width: "320px", minWidth: "320px", backgroundColor: "#262626", color: "#ececec", borderLeft: "1px solid #111", display: "flex", flexDirection: "column" }}>
+        {/* Right Control Panel with Vertical Tabs */}
+        <div style={{ width: "380px", minWidth: "380px", backgroundColor: "#262626", color: "#ececec", borderLeft: "1px solid #111", display: "flex", flexDirection: "row" }}>
 
-          {/* Tab Headers */}
-          <div style={{ display: "flex", borderBottom: "2px solid #444" }}>
-            <button style={tabStyle(activeTab === "presets")} onClick={() => setActiveTab("presets")}>
-              🏰 Presets
+          {/* Vertical Tab Headers */}
+          <div style={{ display: "flex", flexDirection: "column", width: "60px", minWidth: "60px", backgroundColor: "#1e1e1e", borderRight: "1px solid #444", paddingTop: "10px", gap: "5px" }}>
+            <button style={tabStyle(activeTab === "presets")} onClick={() => setActiveTab("presets")} title="Presets">
+              🏰
             </button>
-            <button style={tabStyle(activeTab === "procedural", true)} onClick={() => { }}>
-              🔧 Procedural
+            <button style={tabStyle(activeTab === "materials")} onClick={() => setActiveTab("materials")} title="Materials">
+              🎨
+            </button>
+            <button style={tabStyle(activeTab === "manual")} onClick={() => setActiveTab("manual")} title="Build Mode">
+              🔨
+            </button>
+            <button style={tabStyle(activeTab === "procedural", true)} onClick={() => { }} title="Procedural">
+              🔧
             </button>
           </div>
 
           {/* Tab Content */}
-          <div style={{ flex: 1, overflowY: "auto" }}>
+          <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column" }}>
 
             {activeTab === "presets" && (
               <div>
@@ -301,7 +302,11 @@ function App() {
                   )
                 ))}
 
-                {/* Materials */}
+              </div>
+            )}
+
+            {activeTab === "materials" && (
+              <div>
                 <div style={sectionStyle}>
                   <h3 style={{ margin: "0 0 12px 0", fontSize: "0.95rem", color: "#ccc" }}>Materials</h3>
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -320,6 +325,77 @@ function App() {
                     ))}
                   </div>
                 </div>
+              </div>
+            )}
+
+            {activeTab === "manual" && (
+              <div style={{ padding: "15px" }}>
+                <h3 style={{ margin: "0 0 10px 0", fontSize: "0.95rem", color: "#ccc" }}>Build Mode</h3>
+                <p style={{ fontSize: "0.80rem", color: "#888", marginBottom: "8px" }}>
+                  Drag pieces below onto the grid to snap them into place.
+                </p>
+                <div style={{ fontSize: "0.75rem", color: "#666", marginBottom: "15px", backgroundColor: "#333", padding: "8px", borderRadius: "4px" }}>
+                  <strong>Controls:</strong><br />
+                  • Click piece to select<br />
+                  • <kbd>T</kbd> for Move tool<br />
+                  • <kbd>E</kbd> for Rotate tool<br />
+                  • <kbd>R</kbd> for instant 45° rotate<br />
+                  • <kbd>Del</kbd> to remove piece
+                </div>
+                <div style={{
+                  display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px"
+                }}>
+                  {Object.values(CASTLE_PIECES).map((piece: any) => (
+                    <div
+                      key={piece.name}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("pieceName", piece.name);
+                        e.dataTransfer.setData("gridSize", JSON.stringify(piece.gridSize));
+
+                        // Prevent the default drag image from being generated, which can trigger file-drop browser extensions
+                        const emptyImage = new Image();
+                        emptyImage.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+                        e.dataTransfer.setDragImage(emptyImage, 0, 0);
+
+                        window.dispatchEvent(new CustomEvent("set-ghost-piece", { detail: piece.name }));
+                      }}
+                      onDragEnd={() => {
+                        window.dispatchEvent(new CustomEvent("clear-ghost-piece"));
+                      }}
+                      style={{
+                        backgroundColor: "#333", padding: "8px", borderRadius: "4px",
+                        border: "1px solid #444", cursor: "grab", textAlign: "center",
+                        fontSize: "0.8rem", fontWeight: "bold", userSelect: "none",
+                        display: "flex", flexDirection: "column", alignItems: "center"
+                      }}
+                    >
+                      <img
+                        src={`/thumbnails/${piece.name}.png`}
+                        alt={piece.name}
+                        draggable={false}
+                        style={{ width: "100%", height: "auto", borderRadius: "4px", marginBottom: "6px" }}
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                      <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", width: "100%" }}>
+                        {piece.name.split("_").slice(1).join(" ") || piece.name}
+                      </div>
+                      <div style={{ fontSize: "0.65rem", color: "#777", marginTop: "2px" }}>
+                        {piece.gridSize[0]}x{piece.gridSize[1]}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setPieces([])}
+                  style={{
+                    width: "100%", marginTop: "20px", padding: "10px",
+                    backgroundColor: "#5a2a2a", color: "white", border: "none",
+                    borderRadius: "4px", fontWeight: "bold", cursor: "pointer",
+                  }}
+                >
+                  🗑️ Clear scene
+                </button>
               </div>
             )}
 
