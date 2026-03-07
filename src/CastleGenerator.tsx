@@ -27,7 +27,7 @@ export default function CastleGenerator({ pieces, setPieces, activeTab }: any) {
     const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
     const [transformMode, setTransformMode] = useState<"translate" | "rotate">("translate");
 
-    const { camera, raycaster, pointer, scene, gl } = useThree();
+    const { camera, raycaster, pointer, gl } = useThree();
 
     // Load the actual models mapped to their rules
     const gltfModels = useMemo(() => {
@@ -118,7 +118,6 @@ export default function CastleGenerator({ pieces, setPieces, activeTab }: any) {
                 const snappedX = Math.round(point.x / snapSize) * snapSize;
                 const snappedZ = Math.round(point.z / snapSize) * snapSize;
 
-                const draggedName = e.dataTransfer?.types.includes('piecename'); // Check if valid drag
 
                 setGhostPiece(prev => {
                     if (!prev) return null; // We'll set the name in dragEnter or global state
@@ -162,10 +161,6 @@ export default function CastleGenerator({ pieces, setPieces, activeTab }: any) {
             setGhostPiece(null);
         };
 
-        const handleDragEnter = (e: DragEvent) => {
-            // We can't predictably read dataTransfer.getData in dragEnter on all browsers
-            // So we'll dispatch an event from App.tsx onDragStart instead.
-        };
 
         window.addEventListener("dragover", handleDragOver);
         window.addEventListener("drop", handleDrop);
@@ -332,7 +327,7 @@ export default function CastleGenerator({ pieces, setPieces, activeTab }: any) {
 
     return (
         <group ref={groupRef}>
-            {pieces.map((p) => {
+            {pieces.map((p: PlacedPiece) => {
                 const def = CASTLE_PIECES[p.pieceName];
                 if (!def) return null;
 
@@ -468,8 +463,8 @@ export default function CastleGenerator({ pieces, setPieces, activeTab }: any) {
                 onPointerOver={() => {
                     // We will rely on onDragOver from the HTML side pushing state
                 }}
-                onPointerMove={(e) => {
-                    e.stopPropagation();
+                onPointerMove={() => {
+                    // e.stopPropagation(); // Removed as e is unused and we're just handling hover conceptually
                     // This event is fired continuously by Three.js when mouse is over
                     // However we need to integrate with HTML5 Drag Events. 
                     // The easiest way is a document-level 'dragover' bound to the window/canvas.
