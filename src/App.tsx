@@ -7,6 +7,7 @@ import { DEFAULT_PALETTE, buildMaterials } from "./materials";
 import type { MaterialSlot } from "./materials";
 import { CASTLE_PRESETS } from "./presets";
 import type { CastlePreset } from "./presets";
+import { Analytics } from "@vercel/analytics/react";
 
 type TabMode = "presets" | "procedural";
 
@@ -340,6 +341,7 @@ function App() {
         </div>
 
       </main>
+      <Analytics />
     </div>
   );
 }
